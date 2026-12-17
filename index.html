@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بازی درصد - آموزگار لیلا محمدی</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Tahoma, Vazirmatn, sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 15px;
+  }
+  .card {
+    background: #fff; border-radius: 25px;
+    padding: 25px 22px; max-width: 520px; width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    text-align: center;
+  }
+  h1 { color: #764ba2; font-size: 22px; margin-bottom: 6px; }
+  .teacher { color: #667eea; font-size: 15px; margin-bottom: 18px; font-weight: bold; }
+  input[type="text"] {
+    width: 100%; padding: 12px;
+    border: 2px solid #764ba2; border-radius: 12px;
+    font-size: 16px; text-align: center;
+    font-family: inherit; margin-bottom: 10px;
+  }
+  button {
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff; border: none;
+    padding: 12px 20px; border-radius: 12px;
+    font-size: 15px; font-family: inherit;
+    cursor: pointer; width: 100%; margin-top: 8px;
+    transition: transform 0.2s;
+  }
+  button:hover { transform: scale(1.03); }
+  .question { font-size: 18px; color: #333; margin: 16px 0; line-height: 1.7; }
+  .options {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin-top: 12px;
+  }
+  .options button { margin-top: 0; font-size: 18px; padding: 14px; }
+  .feedback {
+    margin-top: 14px; padding: 12px;
+    border-radius: 12px; font-size: 15px; line-height: 1.6;
+  }
+  .correct { background: #d4f8d4; color: #1e7d1e; }
+  .wrong { background: #ffd6d6; color: #b30000; }
+  .hidden { display: none; }
+  .result { font-size: 16px; line-height: 2; color: #333; }
+  .result .big {
+    font-size: 22px; color: #764ba2;
+    font-weight: bold; display: block; margin: 8px 0;
+  }
+  .progress { font-size: 14px; color: #888; margin-top: 10px; }
+  .bar-wrap {
+    background: #eee; border-radius: 10px;
+    height: 10px; margin: 10px 0; overflow: hidden;
+  }
+  .bar { background: linear-gradient(90deg,#667eea,#764ba2); height: 100%; width: 0%; transition: width 0.4s; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { padding: 6px; border-bottom: 1px solid #eee; text-align: center; }
+  th { background: #f5f3ff; color: #764ba2; }
+  .small-btn { font-size: 13px; padding: 8px; margin-top: 6px; background: #999; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎮 بازی درصد</h1>
+  <div class="teacher">آموزگار: لیلا محمدی</div>
+
+  <!-- صفحه ورود -->
+  <div id="loginPage">
+    <p class="question">سلام! اسمت را بنویس تا بازی شروع شود 😊</p>
+    <input type="text" id="nameInput" placeholder="نام و نام خانوادگی">
+    <button onclick="startGame()">شروع بازی</button>
+    <button class="small-btn" onclick="showHistory()">📊 دیدن نتایج قبلی</button>
+  </div>
+
+  <!-- صفحه بازی -->
+  <div id="gamePage" class="hidden">
+    <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+    <p class="question" id="questionText"></p>
+    <div class="options" id="optionsBox"></div>
+    <div id="feedbackBox" class="feedback hidden"></div>
+    <div class="progress" id="progressText"></div>
+  </div>
+
+  <!-- صفحه نتیجه -->
+  <div id="resultPage" class="hidden">
+    <div class="result" id="resultText"></div>
+    <button onclick="location.reload()">بازی مجدد</button>
+  </div>
+
+  <!-- صفحه نتایج قبلی -->
+  <div id="historyPage" class="hidden">
+    <h2 style="color:#764ba2; font-size:18px; margin-bottom:8px;">📊 نتایج دانش‌آموزان</h2>
+    <div id="historyBox"></div>
+    <button onclick="clearHistory()" style="background:#d9534f;">🗑 پاک کردن همه نتایج</button>
+    <button onclick="location.reload()" style="background:#999;">بازگشت</button>
+  </div>
+</div>
+
+<script>
+const faDigits = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+function toFa(n) { return String(n).replace(/\d/g, d => faDigits[d]); }
+
+// ===== سوالات (۱۲ سوال) =====
+const questions = [
+  { q: "۲۰٪ از ۵۰ چند است؟", options: [10, 15, 20, 5], answer: 10 },
+  { q: "۳۰٪ از ۲۰۰ چند است؟", options: [30, 60, 50, 40], answer: 60 },
+  { q: "۱۰٪ از ۸۰ چند است؟", options: [8, 10, 18, 80], answer: 8 },
+  { q: "۵۰٪ از ۴۰ چند است؟", options: [20, 10, 30, 40], answer: 20 },
+  { q: "۲۵٪ از ۱۰۰ چند است؟", options: [25, 50, 20, 75], answer: 25 },
+  { q: "۷۵٪ از ۸۰ چند است؟", options: [60, 75, 40, 50], answer: 60 },
+  { q: "۵٪ از ۲۰۰ چند است؟", options: [10, 20, 5, 50], answer: 10 },
+  { q: "۱۰۰٪ از ۳۰ چند است؟", options: [30, 100, 3, 60], answer: 30 },
+  { q: "۴۰٪ از ۱۵۰ چند است؟", options: [60, 40, 100, 50], answer: 60 },
+  { q: "۱۵٪ از ۲۰۰ چند است؟", options: [30, 15, 20, 45], answer: 30 },
+  { q: "۶۰٪ از ۹۰ چند است؟", options: [54, 60, 45, 36], answer: 54 },
+  { q: "۸۰٪ از ۵۰ چند است؟", options: [40, 50, 30, 20], answer: 40 }
+];
+
+const happyMessages = [
+  "آفرین! 🌟 عالی جواب دادی!",
+  "درست بود! 👏 تو داری پیشرفت می‌کنی!",
+  "عالی! 🎉 ذهنت مثل الماس می‌درخشه!",
+  "بارک‌الله! 💪 خیلی خوب بود!",
+  "درسته! 🌈 تو یک ریاضی‌دان کوچک هستی!"
+];
+const wrongMessages = [
+  "ناراحت نباش! 💚 هر اشتباه یک پله برای یادگیریه.",
+  "اشکالی نداره! 🌱 از اشتباه یاد می‌گیریم.",
+  "تلاش کن! 🌟 تو می‌تونی دفعه بعد درست جواب بدی.",
+  "خوب بود که تلاش کردی! ✨ ادامه بده.",
+  "نگران نباش! 💙 حتی دانشمندها هم اشتباه می‌کنن."
+];
+
+function futureJob(score, total) {
+  const p = (score / total) * 100;
+  if (p >= 90) return "🏆 مهندس یا دانشمند! چون ذهن ریاضیت فوق‌العاده است.";
+  if (p >= 75) return "👨‍⚕️ پزشک یا معلم ریاضی! چون درک درصدت قویه.";
+  if (p >= 50) return "🧑‍💻 برنامه‌نویس یا بازاریاب! چون پایه‌ات خوبه و می‌تونی قوی‌تر بشی.";
+  return "🌟 تو می‌تونی یک هنرمند یا کارآفرین بشی! با کمی تمرین درصد هم عالی می‌شه.";
+}
+
+let currentName = "";
+let currentIndex = 0;
+let score = 0;
+let answered = false;
+
+function startGame() {
+  const name = document.getElementById("nameInput").value.trim();
+  if (!name) { alert("لطفاً اول اسمت را بنویس 😊"); return; }
+  currentName = name;
+  currentIndex = 0; score = 0;
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("gamePage").classList.remove("hidden");
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  const fb = document.getElementById("feedbackBox");
+  fb.className = "feedback hidden"; fb.textContent = "";
+
+  if (currentIndex >= questions.length) { showResult(); return; }
+
+  const q = questions[currentIndex];
+  document.getElementById("questionText").textContent =
+    `سوال ${toFa(currentIndex + 1)} از ${toFa(questions.length)}:  ${q.q}`;
+
+  const box = document.getElementById("optionsBox");
+  box.innerHTML = "";
+  q.options.forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = toFa(opt);
+    btn.onclick = () => checkAnswer(opt);
+    box.appendChild(btn);
+  });
+
+  document.getElementById("progressText").textContent = `امتیاز فعلی: ${toFa(score)}`;
+  document.getElementById("bar").style.width =
+    ((currentIndex / questions.length) * 100) + "%";
+}
+
+function checkAnswer(selected) {
+  if (answered) return;
+  answered = true;
+  const q = questions[currentIndex];
+  const fb = document.getElementById("feedbackBox");
+
+  if (selected === q.answer) {
+    score++;
+    fb.className = "feedback correct";
+    fb.textContent = happyMessages[Math.floor(Math.random()*happyMessages.length)];
+  } else {
+    fb.className = "feedback wrong";
+    fb.textContent = wrongMessages[Math.floor(Math.random()*wrongMessages.length)] +
+      `  پاسخ درست: ${toFa(q.answer)}`;
+  }
+
+  document.querySelectorAll("#optionsBox button").forEach(b => b.disabled = true);
+
+  setTimeout(() => { currentIndex++; showQuestion(); }, 1600);
+}
+
+function showResult() {
+  document.getElementById("gamePage").classList.add("hidden");
+  document.getElementById("resultPage").classList.remove("hidden");
+
+  const total = questions.length;
+  const percent = Math.round((score / total) * 100);
+
+  document.getElementById("resultText").innerHTML = `
+    ${currentName} عزیز! 🌸<br>
+    امتیاز تو: <span class="big">${toFa(score)} از ${toFa(total)}</span>
+    درصد موفقیت: <b>${toFa(percent)}٪</b><br><br>
+    ${futureJob(score, total)}<br><br>
+    <b>آموزگار: لیلا محمدی</b>
+  `;
+
+  // ذخیره نتیجه
+  saveResult(currentName, score, total, percent);
+}
+
+// ===== ذخیره‌سازی در LocalStorage =====
+function saveResult(name, score, total, percent) {
+  const history = JSON.parse(localStorage.getItem("darsadHistory") || "[]");
+  history.push({
+    name, score, total, percent,
+    date: new Date().toLocaleDateString("fa-IR")
+  });
+  localStorage.setItem("darsadHistory", JSON.stringify(history));
+}
+
+function showHistory() {
+  document.getElementById("loginPage").classList.add("hidden");
+  document.getElementById("historyPage").classList.remove("hidden");
+
+  const history = JSON.parse(localStorage.getItem("darsadHistory") || "[]");
+  const box = document.getElementById("historyBox");
+
+  if (history.length === 0) {
+    box.innerHTML = "<p style='color:#888; padding:20px;'>هنوز هیچ نتیجه‌ای ثبت نشده 🌱</p>";
+    return;
+  }
+
+  let html = "<table><tr><th>نام</th><th>امتیاز</th><th>درصد</th><th>تاریخ</th></tr>";
+  history.reverse().forEach(h => {
+    html += `<tr>
+      <td>${h.name}</td>
+      <td>${toFa(h.score)} از ${toFa(h.total)}</td>
+      <td>${toFa(h.percent)}٪</td>
+      <td>${h.date}</td>
+    </tr>`;
+  });
+  html += "</table>";
+  box.innerHTML = html;
+}
+
+function clearHistory() {
+  if (confirm("همه نتایج پاک شوند؟")) {
+    localStorage.removeItem("darsadHistory");
+    showHistory();
+  }
+}
+</script>
+</body>
+</html>
